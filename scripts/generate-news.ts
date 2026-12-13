@@ -231,8 +231,67 @@ const parseSourceXml = (xml: string, source: NewsSource) => {
   return items;
 };
 
+interface GuardianApiResult {
+  id?: string;
+  webTitle?: string;
+  webUrl?: string;
+  webPublicationDate?: string;
+  fields?: { thumbnail?: string; trailText?: string };
+}
+
+/** Maps a response of the Guardian Content API (https://open-platform.theguardian.com). */
+export const mapGuardianApi = (json: unknown, source: NewsSource): NewsItem[] => {
+  const results = (json as { response?: { results?: GuardianApiResult[] } })?.response?.results;
+  if (!Array.isArray(results)) return [];
+
+  return results
+    .map(
+      (result): NewsItem => ({
+        id: result.id ?? result.webUrl ?? "",
+        title: stripHtml(result.webTitle ?? ""),
+        summary: stripHtml(result.fields?.trailText ?? ""),
+        link: result.webUrl ?? "",
+        pubDate: toIsoDate(result.webPublicationDate),
+        sourceId: source.id,
+        imageUrl: result.fields?.thumbnail,
+      }),
+    )
+    .filter((item) => item.id && item.title && item.link);
+};
+
+/**
+ * theguardian.com answers 403 to GitHub's runners, so the Guardian comes from its free Content API.
+ * Set GUARDIAN_API_KEY (a free developer key) for a higher quota; the public "test" key works too.
+ */
+const fetchGuardianApi = async (source: NewsSource) => {
+  const key = process.env.GUARDIAN_API_KEY?.trim() || "test";
+  const url = new URL("https://content.guardianapis.com/search");
+  url.search = new URLSearchParams({
+    section: "world",
+    "order-by": "newest",
+    "page-size": "30",
+    "show-fields": "thumbnail,trailText",
+    "api-key": key,
+  }).toString();
+
+  const response = await fetchWithTimeout(url.href);
+  if (!response.ok) throw new Error(`Guardian API ${response.status} ${response.statusText}`);
+  const items = mapGuardianApi(await response.json(), source);
+  if (items.length === 0) throw new Error("No items in Guardian API response");
+  return items;
+};
+
 const fetchSource = async (source: NewsSource): Promise<NewsItem[]> => {
   if (source.id === "rtve") return fetchRtvePage(source);
+
+  let apiError: unknown;
+  if (source.id === "guardian") {
+    try {
+      return await fetchGuardianApi(source);
+    } catch (error) {
+      apiError = error;
+    }
+  }
 
   let firstError: unknown;
 
@@ -249,7 +308,10 @@ const fetchSource = async (source: NewsSource): Promise<NewsItem[]> => {
   } catch (error) {
     const primaryMessage = errorMessage(firstError);
     const fallbackMessage = errorMessage(error);
-    throw new Error(`Fetch failed: ${primaryMessage}; curl fallback failed: ${fallbackMessage}`, { cause: error });
+    const apiMessage = apiError ? `${errorMessage(apiError)}; ` : "";
+    throw new Error(`${apiMessage}Fetch failed: ${primaryMessage}; curl fallback failed: ${fallbackMessage}`, {
+      cause: error,
+    });
   }
 };
 
