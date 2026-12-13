@@ -33,6 +33,8 @@ jobs:
         run: curl -fsS https://stoimen.github.io/WorldNews/news.json -o public/news.json || true
       - name: Refresh news feed
         run: npm run generate:news
+        env:
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
       - name: Build
         run: npm run build
       - name: Setup Pages

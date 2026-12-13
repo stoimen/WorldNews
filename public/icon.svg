@@ -1,32 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">World News icon</title>
-  <desc id="desc">A compact globe and folded newspaper mark for World News.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="World News">
   <defs>
-    <linearGradient id="tile" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0f172a" />
-      <stop offset="1" stop-color="#111827" />
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#262b37" />
+      <stop offset="1" stop-color="#0c0e13" />
     </linearGradient>
-    <linearGradient id="ocean" x1="144" y1="96" x2="392" y2="360" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2dd4bf" />
-      <stop offset=".55" stop-color="#2563eb" />
-      <stop offset="1" stop-color="#1e40af" />
-    </linearGradient>
-    <filter id="shadow" x="48" y="48" width="416" height="416" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
-      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#020617" flood-opacity=".35" />
-    </filter>
+    <radialGradient id="glow" cx="384" cy="136" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff4d3d" stop-opacity=".45" />
+      <stop offset="1" stop-color="#ff4d3d" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sheen" cx="200" cy="190" r="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".10" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
   </defs>
-
-  <rect width="512" height="512" fill="url(#tile)" />
-  <circle cx="256" cy="216" r="148" fill="url(#ocean)" filter="url(#shadow)" />
-  <path d="M132 214h256M154 144c51 28 143 28 204 0M154 286c51-28 143-28 204 0" fill="none" stroke="#dbeafe" stroke-width="14" stroke-linecap="round" opacity=".75" />
-  <path d="M256 76c-46 46-70 91-70 140s24 94 70 140M256 76c46 46 70 91 70 140s-24 94-70 140" fill="none" stroke="#dbeafe" stroke-width="14" stroke-linecap="round" opacity=".75" />
-  <path d="M124 216c0 78 58 142 134 148" fill="none" stroke="#f8fafc" stroke-width="22" stroke-linecap="round" opacity=".95" />
-
-  <g filter="url(#shadow)">
-    <path d="M126 278h252c20 0 36 16 36 36v92c0 20-16 36-36 36H126c-20 0-36-16-36-36v-92c0-20 16-36 36-36Z" fill="#f8fafc" />
-    <path d="M90 318h324" stroke="#cbd5e1" stroke-width="14" stroke-linecap="round" />
-    <rect x="126" y="344" width="116" height="18" rx="9" fill="#2563eb" />
-    <rect x="126" y="386" width="238" height="14" rx="7" fill="#94a3b8" />
-    <rect x="272" y="344" width="74" height="44" rx="10" fill="#f97316" />
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <rect width="512" height="512" fill="url(#glow)" />
+    <circle cx="244" cy="276" r="156" fill="url(#sheen)" />
+    <g fill="none" stroke="#f6f4ef" stroke-linecap="round">
+      <circle cx="244" cy="276" r="156" stroke-width="26" />
+      <ellipse cx="244" cy="276" rx="64" ry="156" stroke-width="20" />
+      <path d="M88 276h312" stroke-width="20" />
+      <path d="M112 196c80 26 184 26 264 0M112 356c80-26 184-26 264 0" stroke-width="16" opacity=".7" />
+    </g>
+    <circle cx="384" cy="136" r="66" fill="#1a1e27" />
+    <circle cx="384" cy="136" r="48" fill="#ff4d3d" />
   </g>
 </svg>

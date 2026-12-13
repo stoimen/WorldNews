@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { assignFirstSeenDates, mapFeed, mapRtvePage, mergeSourceResults, stripHtml } from "../scripts/generate-news";
+import {
+  assignFirstSeenDates,
+  mapFeed,
+  mapGuardianApi,
+  mapRtvePage,
+  mergeSourceResults,
+  stripHtml,
+} from "../scripts/generate-news";
 import { sources } from "../src/sources";
 import type { NewsItem, NewsPayload } from "../src/types";
 
@@ -260,5 +267,46 @@ describe("assignFirstSeenDates", () => {
     const older = rtveItem("old", "20261210");
     const other = { ...older, id: "bbc", sourceId: "bbc" as const };
     expect(assignFirstSeenDates([older, other], [], "rtve", now)).toEqual([older, other]);
+  });
+});
+
+describe("mapGuardianApi", () => {
+  const guardian = sources.find((entry) => entry.id === "guardian") ?? sources[0];
+
+  it("maps Content API results with thumbnail and trail text", () => {
+    const items = mapGuardianApi(
+      {
+        response: {
+          status: "ok",
+          results: [
+            {
+              id: "world/2026/dec/13/example",
+              webTitle: "Leaders meet in Brussels",
+              webUrl: "https://www.theguardian.com/world/2026/dec/13/example",
+              webPublicationDate: "2026-12-13T10:15:00Z",
+              fields: { thumbnail: "https://media.guim.co.uk/x/500.jpg", trailText: "<strong>Talks</strong> continue" },
+            },
+            { id: "broken" },
+          ],
+        },
+      },
+      guardian,
+    );
+
+    expect(items).toEqual([
+      {
+        id: "world/2026/dec/13/example",
+        title: "Leaders meet in Brussels",
+        summary: "Talks continue",
+        link: "https://www.theguardian.com/world/2026/dec/13/example",
+        pubDate: "2026-12-13T10:15:00.000Z",
+        sourceId: "guardian",
+        imageUrl: "https://media.guim.co.uk/x/500.jpg",
+      },
+    ]);
+  });
+
+  it("returns nothing for an error response", () => {
+    expect(mapGuardianApi({ response: { status: "error", message: "Invalid key" } }, guardian)).toEqual([]);
   });
 });
