@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 const userAgent = "Mozilla/5.0 (compatible; WorldNews/1.0; +https://github.com/stoimen/WorldNews)";
 const fetchTimeoutMs = 10_000;
 const maxItemsPerSource = 20;
-const maxItems = 200;
+const maxItems = 260;
 
 const parser = new XMLParser({
   ignoreAttributes: false,

@@ -28,6 +28,27 @@ export const sources = [
     feedUrl: "https://www.aljazeera.com/xml/rss/all.xml",
   },
   {
+    id: "euronews",
+    name: "Euronews",
+    shortName: "Euronews",
+    color: "#0891b2",
+    feedUrl: "https://www.euronews.com/rss?level=theme&name=news",
+  },
+  {
+    id: "npr",
+    name: "NPR",
+    shortName: "NPR",
+    color: "#be185d",
+    feedUrl: "https://feeds.npr.org/1004/rss.xml",
+  },
+  {
+    id: "elpais",
+    name: "El País",
+    shortName: "El País",
+    color: "#475569",
+    feedUrl: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada",
+  },
+  {
     id: "france24",
     name: "France 24",
     shortName: "France 24",
