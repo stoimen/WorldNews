@@ -15,5 +15,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["scripts/generate-news.ts", "src/sources.ts", "src/types.ts"]
+  "include": ["scripts/generate-news.ts", "src/sources.ts", "src/types.ts", "src/mix.ts"]
 }
