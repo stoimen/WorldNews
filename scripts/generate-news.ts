@@ -4,11 +4,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { sources } from "../src/sources.js";
+import { balanceSources } from "../src/mix.js";
 import type { NewsItem, NewsPayload, NewsSource } from "../src/types.js";
 
 const execFileAsync = promisify(execFile);
 const userAgent = "Mozilla/5.0 (compatible; WorldNews/1.0; +https://github.com/stoimen/WorldNews)";
 const fetchTimeoutMs = 10_000;
+const maxItemsPerSource = 20;
+const maxItems = 160;
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -289,18 +292,50 @@ export const mergeSourceResults = (
   return { errors, items, warnings };
 };
 
+const sameUtcDay = (a: Date, b: Date) => a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+
+/**
+ * RTVE cards only carry a date (from the URL), not a time. Give each story the time we first
+ * saw it instead, keeping the page order, so a whole day of stories does not share one timestamp.
+ */
+export const assignFirstSeenDates = (
+  items: NewsItem[],
+  previousItems: NewsItem[],
+  sourceId: NewsItem["sourceId"],
+  now = new Date(),
+): NewsItem[] => {
+  const previousDates = new Map(
+    previousItems.filter((item) => item.sourceId === sourceId).map((item) => [item.id, item.pubDate]),
+  );
+  let newIndex = 0;
+
+  return items.map((item) => {
+    if (item.sourceId !== sourceId) return item;
+
+    const previous = previousDates.get(item.id);
+    if (previous) return { ...item, pubDate: previous };
+
+    const urlDate = new Date(item.pubDate);
+    if (!sameUtcDay(urlDate, now) && urlDate < now) return item;
+
+    const firstSeen = new Date(now.getTime() - newIndex * 60_000);
+    newIndex += 1;
+    return { ...item, pubDate: firstSeen.toISOString() };
+  });
+};
+
 export const generateNews = async () => {
   const previousPayload = await readPreviousPayload();
   const settled = await Promise.allSettled(sources.map(fetchSource));
-  const { errors, items, warnings } = mergeSourceResults(settled, previousPayload);
-
-  items.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
+  const merged = mergeSourceResults(settled, previousPayload);
+  const { errors, warnings } = merged;
+  const items = assignFirstSeenDates(merged.items, previousPayload?.items ?? [], "rtve");
 
   const payload: NewsPayload = {
     generatedAt: new Date().toISOString(),
     sources: [...sources],
     errors,
-    items: items.slice(0, 120),
+    items: balanceSources(items, maxItemsPerSource, maxItems),
   };
 
   await mkdir("public", { recursive: true });

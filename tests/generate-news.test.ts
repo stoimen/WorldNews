@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapFeed, mapRtvePage, mergeSourceResults, stripHtml } from "../scripts/generate-news";
+import { assignFirstSeenDates, mapFeed, mapRtvePage, mergeSourceResults, stripHtml } from "../scripts/generate-news";
 import { sources } from "../src/sources";
 import type { NewsItem, NewsPayload } from "../src/types";
 
@@ -231,5 +231,34 @@ describe("mergeSourceResults", () => {
         message: "403 Forbidden",
       },
     ]);
+  });
+});
+
+describe("assignFirstSeenDates", () => {
+  const now = new Date("2026-12-13T15:30:00.000Z");
+  const rtveItem = (id: string, day: string): NewsItem => ({
+    id,
+    title: id,
+    summary: "",
+    link: `https://www.rtve.es/noticias/${day}/${id}.shtml`,
+    pubDate: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T12:00:00.000Z`,
+    sourceId: "rtve",
+  });
+
+  it("gives today's new stories the time they were first seen, in page order", () => {
+    const items = assignFirstSeenDates([rtveItem("a", "20261213"), rtveItem("b", "20261213")], [], "rtve", now);
+    expect(items.map((entry) => entry.pubDate)).toEqual(["2026-12-13T15:30:00.000Z", "2026-12-13T15:29:00.000Z"]);
+  });
+
+  it("keeps the time a story was first seen in an earlier run", () => {
+    const previous = { ...rtveItem("a", "20261213"), pubDate: "2026-12-13T09:05:00.000Z" };
+    const [first] = assignFirstSeenDates([rtveItem("a", "20261213")], [previous], "rtve", now);
+    expect(first.pubDate).toBe("2026-12-13T09:05:00.000Z");
+  });
+
+  it("leaves older stories and other sources alone", () => {
+    const older = rtveItem("old", "20261210");
+    const other = { ...older, id: "bbc", sourceId: "bbc" as const };
+    expect(assignFirstSeenDates([older, other], [], "rtve", now)).toEqual([older, other]);
   });
 });
