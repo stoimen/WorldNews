@@ -14,6 +14,20 @@ export const sources = [
     feedUrl: "https://feeds.bbci.co.uk/news/world/rss.xml",
   },
   {
+    id: "dw",
+    name: "Deutsche Welle",
+    shortName: "DW",
+    color: "#0b6fb8",
+    feedUrl: "https://rss.dw.com/rdf/rss-en-all",
+  },
+  {
+    id: "aljazeera",
+    name: "Al Jazeera",
+    shortName: "Al Jazeera",
+    color: "#c9962b",
+    feedUrl: "https://www.aljazeera.com/xml/rss/all.xml",
+  },
+  {
     id: "france24",
     name: "France 24",
     shortName: "France 24",

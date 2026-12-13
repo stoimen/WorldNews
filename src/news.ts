@@ -1,4 +1,5 @@
-import { mixFeed } from "./mix";
+import { clusterStories, type Story } from "./cluster";
+import { interleave } from "./mix";
 import type { NewsPayload, NewsSourceId } from "./types";
 
 export interface NewsState {
@@ -89,8 +90,60 @@ export const filterItems = (
   });
 };
 
-/** The visible feed: filtered, and mixed across sources when showing everything. */
-export const filteredItems = () => {
-  const items = filterItems(state.payload?.items ?? [], state.selectedSource, state.query);
-  return state.selectedSource === "all" ? mixFeed(items) : items;
+let clusterCache: { payload: NewsPayload; source: NewsState["selectedSource"]; stories: Story[] } | null = null;
+
+/** Every story in the payload, with coverage from different outlets grouped together. */
+export const allStories = (): Story[] => {
+  const payload = state.payload;
+  if (!payload) return [];
+  if (clusterCache?.payload === payload && clusterCache.source === state.selectedSource) return clusterCache.stories;
+
+  const preferred = state.selectedSource === "all" ? undefined : state.selectedSource;
+  const stories = clusterStories(payload.items, preferred);
+  clusterCache = { payload, source: state.selectedSource, stories };
+  return stories;
+};
+
+const storyItems = (story: Story) => [story.lead, ...story.related];
+
+export const filterStories = (
+  stories: Story[],
+  selectedSource: NewsState["selectedSource"],
+  rawQuery: string,
+): Story[] => stories.filter((story) => filterItems(storyItems(story), selectedSource, rawQuery).length > 0);
+
+/** The visible stories, newest first, and mixed across outlets when showing everything. */
+export const visibleStories = (): Story[] => {
+  const stories = filterStories(allStories(), state.selectedSource, state.query).sort(
+    (a, b) => new Date(b.latest).getTime() - new Date(a.latest).getTime(),
+  );
+  const isBrowsingAll = state.selectedSource === "all" && state.query.trim() === "";
+  return isBrowsingAll ? interleave(stories, (story) => story.lead.sourceId) : stories;
+};
+
+const headlineWindowMs = 12 * 3_600_000;
+
+/**
+ * Splits stories into a lead, a few secondary headlines and the rest. Within the last 12 hours,
+ * stories covered by the most outlets win; a lead with a picture is preferred.
+ */
+export const pickHeadlines = (stories: Story[], secondaryCount: number) => {
+  if (stories.length === 0) return { lead: undefined, secondary: [], rest: [] };
+
+  const newest = Math.max(...stories.map((story) => new Date(story.latest).getTime()));
+  const ranked = stories
+    .map((story, position) => ({ story, position }))
+    .filter(({ story }) => newest - new Date(story.latest).getTime() <= headlineWindowMs)
+    .sort(
+      (a, b) =>
+        b.story.sourceCount - a.story.sourceCount ||
+        b.story.related.length - a.story.related.length ||
+        a.position - b.position,
+    )
+    .map(({ story }) => story);
+
+  const lead = ranked.find((story) => story.lead.imageUrl) ?? ranked[0] ?? stories[0];
+  const secondary = ranked.filter((story) => story !== lead).slice(0, secondaryCount);
+  const taken = new Set([lead, ...secondary]);
+  return { lead, secondary, rest: stories.filter((story) => !taken.has(story)) };
 };

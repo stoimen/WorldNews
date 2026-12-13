@@ -1,3 +1,4 @@
+import type { Story } from "./cluster";
 import type { NewsItem, NewsSource } from "./types";
 import { isSafeHttpUrl } from "./url";
 
@@ -65,72 +66,123 @@ const media = (item: NewsItem, lookup: SourceLookup, eager = false) => {
   return `<div class="media">${fallbackArt(label, color)}</div>`;
 };
 
-const linkWrap = (item: NewsItem, className: string, inner: string, color: string) => {
-  const style = `style="--source-color: ${color}"`;
-  if (!isSafeHttpUrl(item.link)) return `<article class="${className}" ${style}>${inner}</article>`;
-  return `<article class="${className}" ${style}><a href="${escapeHtml(item.link)}" target="_blank" rel="noreferrer">${inner}</a></article>`;
-};
+const storyLink = (item: NewsItem, inner: string) =>
+  isSafeHttpUrl(item.link)
+    ? `<a class="story-link" href="${escapeHtml(item.link)}" target="_blank" rel="noreferrer">${inner}</a>`
+    : inner;
+
+const article = (className: string, color: string, inner: string) =>
+  `<article class="${className}" style="--source-color: ${color}">${inner}</article>`;
 
 const summary = (item: NewsItem) => (item.summary ? `<p class="summary">${escapeHtml(item.summary)}</p>` : "");
 
-export const renderLead = (item: NewsItem, lookup: SourceLookup) => {
+/** Distinct outlets of a story other than the lead's, in order of appearance. */
+const otherOutlets = (story: Story, lookup: SourceLookup) => {
+  const seen = new Set([story.lead.sourceId]);
+  return story.related
+    .filter((item) => !seen.has(item.sourceId) && seen.add(item.sourceId))
+    .map((item) => sourceInfo(item, lookup));
+};
+
+const dotStack = (colors: string[]) =>
+  `<span class="stack" aria-hidden="true">${colors.map((color) => `<i style="--source-color: ${color}"></i>`).join("")}</span>`;
+
+/** "3 sources" badge shown in the meta line of grouped stories. */
+const coverageBadge = (story: Story, lookup: SourceLookup) => {
+  if (story.sourceCount < 2) return "";
+  const colors = [sourceInfo(story.lead, lookup).color, ...otherOutlets(story, lookup).map((info) => info.color)];
+  return `<span class="coverage-badge" title="Covered by ${story.sourceCount} outlets">${dotStack(colors.slice(0, 4))}${story.sourceCount} sources</span>`;
+};
+
+const storyMeta = (story: Story, lookup: SourceLookup) =>
+  meta(story.lead, lookup).replace(/<\/div>$/, `${coverageBadge(story, lookup)}</div>`);
+
+const relatedLimit = 3;
+
+/** Links to the same story at other outlets (and follow-ups at the same one). */
+const relatedList = (story: Story, lookup: SourceLookup, limit = relatedLimit) => {
+  if (story.related.length === 0) return "";
+
+  const shown = story.related.slice(0, limit);
+  const more = story.related.length - shown.length;
+  const links = shown
+    .map((item) => {
+      const { color, label } = sourceInfo(item, lookup);
+      const body = `<span class="source" style="--source-color: ${color}"><i aria-hidden="true"></i>${escapeHtml(label)}</span><span class="related-title">${escapeHtml(item.title)}</span>`;
+      return `<li>${
+        isSafeHttpUrl(item.link)
+          ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noreferrer">${body}</a>`
+          : `<span>${body}</span>`
+      }</li>`;
+    })
+    .join("");
+
+  return `<div class="related">
+    <p class="related-label">${story.sourceCount > 1 ? "Also covered by" : "More on this"}</p>
+    <ul>${links}</ul>
+    ${more > 0 ? `<p class="related-more">+${more} more</p>` : ""}
+  </div>`;
+};
+
+export const renderLead = (story: Story, lookup: SourceLookup) => {
+  const item = story.lead;
   const { color } = sourceInfo(item, lookup);
-  return linkWrap(
-    item,
+  return article(
     "story lead",
+    color,
     `${media(item, lookup, true)}
     <div class="lead-copy">
-      ${meta(item, lookup)}
-      <h2>${escapeHtml(item.title)}</h2>
+      ${storyMeta(story, lookup)}
+      <h2>${storyLink(item, escapeHtml(item.title))}</h2>
       ${summary(item)}
+      ${relatedList(story, lookup)}
     </div>`,
-    color,
   );
 };
 
-export const renderSecondary = (item: NewsItem, lookup: SourceLookup) => {
+export const renderSecondary = (story: Story, lookup: SourceLookup) => {
+  const item = story.lead;
   const { color } = sourceInfo(item, lookup);
-  return linkWrap(
-    item,
+  return article(
     "story secondary",
+    color,
     `${media(item, lookup)}
     <div class="copy">
       ${meta(item, lookup)}
-      <h3>${escapeHtml(item.title)}</h3>
+      <h3>${storyLink(item, escapeHtml(item.title))}</h3>
+      ${story.sourceCount > 1 ? `<div class="secondary-coverage">${coverageBadge(story, lookup)}</div>` : ""}
     </div>`,
-    color,
   );
 };
 
 type CardVariant = "feature" | "standard" | "text";
 
-/** A repeating rhythm so the grid does not read as a table. */
-export const variantFor = (item: NewsItem, index: number): CardVariant => {
+/** A repeating rhythm so the grid does not read as a table; widely covered stories get room. */
+export const variantFor = (story: Story, index: number): CardVariant => {
+  const item = story.lead;
   const hasImage = Boolean(item.imageUrl && isSafeHttpUrl(item.imageUrl));
   if (!hasImage) return "text";
-  if (index % 7 === 0) return "feature";
+  if (story.sourceCount >= 3 || index % 7 === 0) return "feature";
   if (index % 7 === 4) return "text";
   return "standard";
 };
 
-export const renderCard = (item: NewsItem, index: number, lookup: SourceLookup) => {
+export const renderCard = (story: Story, index: number, lookup: SourceLookup) => {
+  const item = story.lead;
   const { color } = sourceInfo(item, lookup);
-  const variant = variantFor(item, index);
-  const body =
-    variant === "text"
-      ? `<div class="copy">
-          ${meta(item, lookup)}
-          <h3>${escapeHtml(item.title)}</h3>
-          ${summary(item)}
-        </div>`
-      : `${media(item, lookup)}
-        <div class="copy">
-          ${meta(item, lookup)}
-          <h3>${escapeHtml(item.title)}</h3>
-          ${summary(item)}
-        </div>`;
+  const variant = variantFor(story, index);
+  const copy = `<div class="copy">
+      ${storyMeta(story, lookup)}
+      <h3>${storyLink(item, escapeHtml(item.title))}</h3>
+      ${summary(item)}
+      ${relatedList(story, lookup, variant === "feature" ? relatedLimit : 2)}
+    </div>`;
 
-  return linkWrap(item, `story card ${variant}`, body, color);
+  return article(
+    `story card ${variant}${story.related.length ? " grouped" : ""}`,
+    color,
+    variant === "text" ? copy : `${media(item, lookup)}${copy}`,
+  );
 };
 
 export const renderLatestItem = (item: NewsItem, lookup: SourceLookup) => {

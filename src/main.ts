@@ -2,7 +2,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/newsreader";
 import "./styles.css";
 import { byNewest } from "./mix";
-import { applyPendingPayload, checkForUpdates, filteredItems, loadNews, state } from "./news";
+import { applyPendingPayload, checkForUpdates, loadNews, pickHeadlines, state, visibleStories } from "./news";
 import {
   escapeHtml,
   fallbackArt,
@@ -14,7 +14,8 @@ import {
   renderSkeleton,
 } from "./render";
 import { currentTheme, initTheme, toggleTheme } from "./theme";
-import type { NewsItem, NewsSource } from "./types";
+import type { Story } from "./cluster";
+import type { NewsSource } from "./types";
 
 const pollIntervalMs = 3 * 60_000;
 const tickIntervalMs = 60_000;
@@ -122,7 +123,7 @@ const renderControls = () => {
 
 /* ---------- content ---------- */
 
-let feedQueue: NewsItem[] = [];
+let feedQueue: Story[] = [];
 let renderedCount = 0;
 let observer: IntersectionObserver | null = null;
 
@@ -139,7 +140,7 @@ const appendBatch = () => {
   const next = feedQueue.slice(renderedCount, renderedCount + batchSize);
   grid.insertAdjacentHTML(
     "beforeend",
-    next.map((item, offset) => renderCard(item, renderedCount + offset, sourceById)).join(""),
+    next.map((story, offset) => renderCard(story, renderedCount + offset, sourceById)).join(""),
   );
   renderedCount += next.length;
 
@@ -177,23 +178,17 @@ const renderContent = () => {
     return;
   }
 
-  const items = filteredItems();
-  if (items.length === 0) {
+  const stories = visibleStories();
+  if (stories.length === 0) {
     content.innerHTML = stateView("?", "No results", "Try a different search or source.");
     return;
   }
 
   const isSearching = state.query.trim().length > 0;
-  const leadIndex = isSearching
-    ? -1
-    : Math.max(
-        0,
-        items.findIndex((item) => item.imageUrl),
-      );
-  const lead = leadIndex >= 0 ? items[leadIndex] : undefined;
-  const rest = items.filter((_, index) => index !== leadIndex);
-  const secondary = lead ? rest.slice(0, secondaryCount) : [];
-  feedQueue = lead ? rest.slice(secondaryCount) : rest;
+  const headlines = isSearching ? undefined : pickHeadlines(stories, secondaryCount);
+  const lead = headlines?.lead;
+  const secondary = headlines?.secondary ?? [];
+  feedQueue = headlines ? headlines.rest : stories;
   renderedCount = 0;
 
   const latest = [...(state.payload.items ?? [])]
@@ -204,9 +199,9 @@ const renderContent = () => {
   const hero = lead
     ? `<section class="hero" aria-label="Top stories">
         ${renderLead(lead, sourceById)}
-        <div class="hero-side">${secondary.map((item) => renderSecondary(item, sourceById)).join("")}</div>
+        <div class="hero-side">${secondary.map((story) => renderSecondary(story, sourceById)).join("")}</div>
       </section>`
-    : `<p class="result-count">${items.length} ${items.length === 1 ? "story" : "stories"} for “${escapeHtml(state.query.trim())}”</p>`;
+    : `<p class="result-count">${stories.length} ${stories.length === 1 ? "story" : "stories"} for “${escapeHtml(state.query.trim())}”</p>`;
 
   content.innerHTML = `${hero}
     <aside class="latest" aria-label="Latest">

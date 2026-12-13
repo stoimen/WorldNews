@@ -23,20 +23,23 @@ export const balanceSources = (items: NewsItem[], perSource: number, total: numb
 };
 
 /**
- * Reorders a feed so that no two neighbouring stories come from the same source,
- * while staying as close to newest-first as possible. When only one source is left
- * its stories are appended in order.
+ * Reorders an already newest-first list so that no two neighbours share a key (the source),
+ * staying as close to the original order as possible. Leftovers of the last key are appended.
  */
-export const mixFeed = (items: NewsItem[]): NewsItem[] => {
-  const queue = [...items].sort(byNewest);
-  const mixed: NewsItem[] = [];
+export const interleave = <T>(sorted: T[], keyOf: (entry: T) => string): T[] => {
+  const queue = [...sorted];
+  const mixed: T[] = [];
 
   while (queue.length > 0) {
-    const previous = mixed.at(-1)?.sourceId;
-    const index = queue.findIndex((item) => item.sourceId !== previous);
+    const previous = mixed.length ? keyOf(mixed[mixed.length - 1]) : undefined;
+    const index = queue.findIndex((entry) => keyOf(entry) !== previous);
     const [next] = queue.splice(index === -1 ? 0 : index, 1);
     mixed.push(next);
   }
 
   return mixed;
 };
+
+/** Newest-first feed with no two neighbouring stories from the same source. */
+export const mixFeed = (items: NewsItem[]): NewsItem[] =>
+  interleave([...items].sort(byNewest), (item) => item.sourceId);

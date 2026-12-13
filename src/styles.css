@@ -380,11 +380,26 @@ main {
   position: relative;
 }
 
-.story > a {
-  display: block;
-  height: 100%;
+/* The title link covers the whole card; "Also covered by" links sit above it. */
+.story-link {
   color: inherit;
   text-decoration: none;
+}
+
+.story-link::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}
+
+.story-link:focus-visible {
+  outline: none;
+}
+
+.story:has(.story-link:focus-visible) {
+  outline: 3px solid color-mix(in srgb, var(--accent), transparent 50%);
+  outline-offset: 2px;
 }
 
 .meta,
@@ -438,7 +453,7 @@ main {
   transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.story > a:hover .media img {
+.story:hover .media img {
   transform: scale(1.04);
 }
 
@@ -488,7 +503,9 @@ h4 {
 }
 
 .lead {
+  display: flex;
   overflow: hidden;
+  align-items: flex-end;
   min-height: 480px;
   border-radius: var(--radius);
   background: #111;
@@ -508,11 +525,9 @@ h4 {
 }
 
 .lead-copy {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 28px;
+  position: relative;
+  width: 100%;
+  padding: 120px 28px 28px;
   color: #ffffff;
 }
 
@@ -564,7 +579,7 @@ h4 {
   transform: translateY(-2px);
 }
 
-.secondary > a {
+.secondary {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
 }
@@ -633,7 +648,7 @@ h4 {
   grid-column: span 2;
 }
 
-.card.feature > a {
+.card.feature {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 }
@@ -1007,7 +1022,7 @@ h4 {
   }
 
   .lead-copy {
-    padding: 18px;
+    padding: 80px 18px 18px;
   }
 
   .grid {
@@ -1019,7 +1034,7 @@ h4 {
     grid-column: auto;
   }
 
-  .card.feature > a {
+  .card.feature {
     display: block;
   }
 
@@ -1073,4 +1088,140 @@ h4 {
 :root[data-theme="dark"] .source i,
 :root[data-theme="dark"] .latest li::before {
   background: color-mix(in srgb, var(--source-color), white 35%);
+}
+
+/* ---------- grouped coverage ---------- */
+
+.coverage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 2px;
+  border-radius: 999px;
+  padding: 2px 8px 2px 4px;
+  color: var(--ink);
+  background: var(--surface-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.lead-copy .coverage-badge {
+  color: #ffffff;
+  background: rgb(255 255 255 / 18%);
+  backdrop-filter: blur(6px);
+}
+
+.stack {
+  display: inline-flex;
+}
+
+.stack i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--source-color);
+}
+
+.stack i + i {
+  margin-left: -5px;
+}
+
+.lead-copy .stack i {
+  border-color: rgb(0 0 0 / 35%);
+}
+
+.secondary-coverage {
+  margin-top: 8px;
+}
+
+.secondary-coverage .coverage-badge {
+  margin-left: 0;
+}
+
+.related {
+  position: relative;
+  z-index: 2;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.related-label,
+.related-more {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.related-more {
+  margin-top: 6px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.related ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related a,
+.related li > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin-inline: -6px;
+  border-radius: 6px;
+  padding: 4px 6px;
+  color: inherit;
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.related a:hover {
+  background: var(--surface-2);
+}
+
+.related .source {
+  flex: 0 0 auto;
+  font-size: 0.74rem;
+}
+
+.related-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lead-copy .related {
+  max-width: 640px;
+  border-top-color: rgb(255 255 255 / 20%);
+}
+
+.lead-copy .related-label,
+.lead-copy .related-more,
+.lead-copy .related-title {
+  color: rgb(255 255 255 / 75%);
+}
+
+.lead-copy .related a:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.lead-copy .related .source {
+  color: #ffffff;
+}
+
+.card.grouped {
+  border-color: color-mix(in srgb, var(--ink), transparent 82%);
 }
